@@ -303,12 +303,12 @@ impl Window {
             set_sdl2_orientation(device_orientation);
             let screen_size = video_ctx.display_bounds(0).unwrap().size();
             let (width, height) = rotate_fullscreen_size(device_orientation, screen_size);
-            let window = video_ctx
-                .window(title, width, height)
-                .fullscreen()
-                .opengl()
-                .build()
-                .unwrap();
+            let mut window_builder = video_ctx.window(title, width, height);
+            window_builder.fullscreen().opengl();
+            // Render at the device's native (Retina) resolution.
+            #[cfg(target_os = "ios")]
+            window_builder.allow_highdpi();
+            let window = window_builder.build().unwrap();
             window
         } else if fullscreen {
             let (width, height) = video_ctx.display_bounds(0).unwrap().size();
@@ -713,6 +713,10 @@ impl Window {
                     }
                 }
                 E::AppWillEnterBackground { .. } => {
+                    if cfg!(target_os = "ios") {
+                        log!("Received app-will-resign-active event; allowing iOS to suspend and resume the host.");
+                        continue;
+                    }
                     log!("Received app-will-resign-active event.");
                     assert!(self.high_priority_event.is_none());
                     self.high_priority_event = Some(Event::AppWillResignActive);
